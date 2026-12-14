@@ -5,12 +5,27 @@ async function loadOrders() {
   const orders = await res.json();
   const list = document.getElementById('orders');
   list.innerHTML = '';
-  orders.forEach((o) => {
-    const li = document.createElement('li');
-    li.innerHTML = '<b>#' + o.id + '</b> ' + o.customer + ' - ' + o.item +
-      ' <em>' + o.status + '</em> (' + o.eta_text + ')';
-    list.appendChild(li);
-  });
+orders.forEach((o) => {
+  const li = document.createElement('li');
+
+  const id = document.createElement('b');
+  id.textContent = `#${o.id} `;
+  li.appendChild(id);
+
+  li.appendChild(
+    document.createTextNode(`${o.customer} - ${o.item} `)
+  );
+
+  const status = document.createElement('em');
+  status.textContent = o.status;
+  li.appendChild(status);
+
+  li.appendChild(
+    document.createTextNode(` (${o.eta_text})`)
+  );
+
+  list.appendChild(li);
+});
 }
 
 document.getElementById('add').addEventListener('click', async () => {
