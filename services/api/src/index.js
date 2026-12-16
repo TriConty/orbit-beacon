@@ -16,8 +16,35 @@ app.use(express.json());
 
 console.log('Starting Beacon API on port', config.port);
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
+// Healthy only if Postgres and Redis both answer within 2 seconds
+function within(promise, ms = 2000) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+app.get('/health', async (req, res) => {
+  const checks = { postgres: 'ok', redis: 'ok' };
+
+  await Promise.all([
+    within(pool.query('SELECT 1')).catch(() => { checks.postgres = 'down'; }),
+    within(redis.isReady ? redis.ping() : Promise.reject(new Error('not ready')))
+      .catch(() => { checks.redis = 'down'; }),
+  ]);
+
+  const ok = Object.values(checks).every((v) => v === 'ok');
+  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'error', checks });
+});
+
+// Values are baked into the image at build time
+app.get('/version', (req, res) => {
+  res.json({
+    commit: process.env.GIT_SHA,
+    buildTime: process.env.BUILD_TIME,
+    githubUser: process.env.GITHUB_USER,
+  });
 });
 
 // Get all orders, optionally filtered by status

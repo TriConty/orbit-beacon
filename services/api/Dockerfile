@@ -19,6 +19,11 @@ COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node migrations ./migrations
 
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
+ARG GITHUB_USER=unknown
+ENV GIT_SHA=$GIT_SHA BUILD_TIME=$BUILD_TIME GITHUB_USER=$GITHUB_USER
+
 USER node
 
 EXPOSE 3000
