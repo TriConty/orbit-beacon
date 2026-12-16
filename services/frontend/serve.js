@@ -8,7 +8,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 http
   .createServer((req, res) => {
-    const file = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+    const url = path.normalize('/' + req.url.split('?')[0]);
+    const file = path.join(root, url === '/' ? 'index.html' : url);
     fs.readFile(file, (err, data) => {
       if (err) {
         res.writeHead(404);
