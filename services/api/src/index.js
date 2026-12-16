@@ -1,7 +1,6 @@
 const { randomUUID } = require('crypto');
 const express = require('express');
 const cors = require('cors');
-const _ = require('lodash');
 
 const config = require('./config');
 const pool = require('./db');
@@ -71,7 +70,7 @@ app.post('/api/orders', async (req, res) => {
   }
 
   try {
-    const data = _.pick(req.body, ['customer', 'item']);
+    const data = { customer: req.body.customer, item: req.body.item };
 
     const result = await pool.query(
       'INSERT INTO orders (customer, item) VALUES ($1, $2) RETURNING *',
