@@ -27,7 +27,7 @@ redis.on('error', (e) => {
 
 // Process one order event
 async function handle(evt) {
-  if (!evt.eventId || !evt.id) {
+  if (!evt?.eventId || !evt?.id) {
     throw new Error('Invalid event: missing eventId or order id');
   }
 
@@ -137,13 +137,24 @@ async function main() {
         await redis.lRem(processingQueue, 1, rawEvent);
 
       } catch (error) {
-  console.error('Event processing failed:', error.message);
+        console.error('Event processing failed:', error.message);
 
-  // Keep the event in processingQueue.
-  // Stop the worker so Docker can restart it
-  // and recover the unfinished event.
-  throw error;
-}
+        // These fail every time, so retrying is pointless
+        const badEvent =
+          error instanceof SyntaxError ||
+          /^(22|23)/.test(error.code || '') ||
+          /^(Invalid event|Order not found|unknown status)/.test(error.message);
+
+        // Anything else (database down, etc.): restart and retry
+        if (!badEvent) throw error;
+
+        await redis
+          .multi()
+          .lPush('failed_events', rawEvent)
+          .lRem(processingQueue, 1, rawEvent)
+          .exec();
+        console.log('Moved bad event to failed_events');
+      }
 } catch (error) {
   console.error('Worker error:', error);
   process.exit(1);
