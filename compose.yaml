@@ -1,100 +1,105 @@
+x-db-env: &db-env
+  NODE_ENV: production
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-beacon_admin}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  DB_NAME: ${DB_NAME:-beacon}
+  REDIS_URL: redis://redis:6379
+
+x-healthy-deps: &healthy-deps
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     container_name: beacon-postgres
-    ports:
-      - "127.0.0.1:5433:5432"
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: beacon_admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: beacon
+      POSTGRES_USER: ${DB_USER:-beacon_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:-beacon}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U beacon_admin -d beacon"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
 
   redis:
-    image: redis:7
+    image: redis:7.4.12
     container_name: beacon-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
 
   api:
     build:
       context: ./services/api
-      dockerfile: Dockerfile
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
         BUILD_TIME: ${BUILD_TIME:-unknown}
         GITHUB_USER: ${GITHUB_USER:-unknown}
     container_name: beacon-api
+    restart: unless-stopped
     environment:
-      NODE_ENV: production
+      <<: *db-env
       PORT: 3000
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_USER: beacon_admin
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: beacon
-      REDIS_URL: redis://redis:6379
     ports:
       - "3000:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: ["sh", "-c", "npm run migrate && npm start"]
+    depends_on: *healthy-deps
+    command: ["sh", "-c", "node src/migrate.js && exec node src/index.js"]
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s 
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
 
   worker:
     build:
       context: ./services/worker
-      dockerfile: Dockerfile
     container_name: beacon-worker
-    environment:
-      NODE_ENV: production
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_USER: beacon_admin
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: beacon
-      REDIS_URL: redis://redis:6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     restart: unless-stopped
+    environment: *db-env
+    depends_on: *healthy-deps
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
 
   frontend:
     build:
       context: ./services/frontend
-      dockerfile: Dockerfile
     container_name: beacon-frontend
-    environment:
-      NODE_ENV: production
+    restart: unless-stopped
     expose:
       - "8080"
     depends_on:
       api:
         condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
 
 volumes:
   postgres_data:
+  redis_data:
