@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Beacon order board (static site)",
   "scripts": {
-    "build": "node build.js",
-    "start": "node serve.js"
+    "build": "node build.js"
   }
 }
