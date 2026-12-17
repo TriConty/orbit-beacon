@@ -1,6 +1,5 @@
 const { randomUUID } = require('crypto');
 const express = require('express');
-const cors = require('cors');
 
 const config = require('./config');
 const pool = require('./db');
@@ -9,9 +8,7 @@ const { validateOrder, formatOrder } = require('./utils');
 
 const app = express();
 
-app.use(cors({
-  origin: 'http://localhost:8080'
-}));
+app.disable('x-powered-by');
 app.use(express.json());
 
 console.log('Starting Beacon API on port', config.port);
