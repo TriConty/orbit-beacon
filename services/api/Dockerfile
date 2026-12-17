@@ -1,4 +1,4 @@
-FROM node:22.21.1-alpine3.22 AS dependencies
+FROM node:22.24.0-alpine3.25 AS dependencies
 
 WORKDIR /app
 
@@ -7,7 +7,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 
-FROM node:22.21.1-alpine3.22 AS runtime
+FROM node:22.24.0-alpine3.25 AS runtime
+
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 
 ENV NODE_ENV=production
 
