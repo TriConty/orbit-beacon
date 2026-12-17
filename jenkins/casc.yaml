@@ -10,3 +10,19 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
+
+jobs:
+  - script: >
+      pipelineJob('orbit-beacon') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/TriConty/orbit-beacon.git') }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
