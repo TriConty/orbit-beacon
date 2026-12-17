@@ -58,6 +58,7 @@ services:
         GITHUB_USER: ${GITHUB_USER:-unknown}
     container_name: beacon-api
     restart: unless-stopped
+    init: true
     environment:
       <<: *db-env
       PORT: 3000
@@ -78,6 +79,7 @@ services:
       context: ./services/worker
     container_name: beacon-worker
     restart: unless-stopped
+    init: true
     environment: *db-env
     depends_on: *healthy-deps
     deploy:
