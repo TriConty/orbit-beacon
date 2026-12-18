@@ -53,7 +53,7 @@ pipeline {
           for s in api worker frontend nginx; do
             dir=services/$s
             [ "$s" = nginx ] && dir=nginx
-            docker build \
+            docker build --pull --no-cache \
               --build-arg GIT_SHA="$IMAGE_TAG" \
               --build-arg BUILD_TIME="$BUILD_TIME" \
               --build-arg GITHUB_USER="$GITHUB_USER" \
