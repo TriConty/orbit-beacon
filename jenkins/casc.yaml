@@ -26,3 +26,14 @@ jobs:
           }
         }
       }
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: ghcr
+              description: GitHub Container Registry
+              username: triconty
+              password: ${GHCR_TOKEN}

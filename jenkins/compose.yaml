@@ -10,6 +10,7 @@ services:
       JAVA_OPTS: -Djenkins.install.runSetupWizard=false
       CASC_JENKINS_CONFIG: /usr/share/jenkins/casc.yaml
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set it in jenkins/.env}
+      GHCR_TOKEN: ${GHCR_TOKEN:?add GHCR_TOKEN to jenkins/.env}
     group_add:
       - "${DOCKER_GID:-0}"
     volumes:

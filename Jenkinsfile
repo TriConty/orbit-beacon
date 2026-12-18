@@ -86,10 +86,23 @@ pipeline {
         '''
       }
     }
+    stage('Push images') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'ghcr', usernameVariable: 'REG_USER', passwordVariable: 'REG_TOKEN')]) {
+          sh '''
+            echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
+            for s in api worker frontend nginx; do
+              docker push "$REGISTRY/orbit-beacon-$s:$IMAGE_TAG" || exit 1
+            done
+          '''
+        }
+      }
+    }
   }
 
   post {
     always {
+      sh 'docker logout ghcr.io || true'
       sh '''
         for s in api worker frontend nginx; do
           docker image rm "$REGISTRY/orbit-beacon-$s:$IMAGE_TAG" || true
