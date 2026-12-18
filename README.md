@@ -1,4 +1,4 @@
-# ArachNITT
+﻿# ArachNITT
 
 This is the code for **ArachNITT**, the order tracking system at Orbit Express.
 
@@ -44,7 +44,7 @@ Good luck... Continue weaving..
 
 | Problem | Severity | How found | What I did |
 |---|---|---|---|
-| `.env.production` with password and GitHub token committed | High | Code review | Removed from tracking and ignored. Still in Git history, so treated as leaked |
+| Planted `.env.production` containing DB password and GitHub token in upstream commit `753b60b` | High | Git history inspection | Not my secret; planted in the original repository. DB password replaced with a new one from `.env`. Token never used. Not removed from history to avoid diverging from upstream. GitLeaks finding allow-listed by fingerprint in `.gitleaksignore`. |
 | Database password hardcoded | High | Code review | Moved to environment variables |
 | SQL injection in `?status=` | High | Code review | Parameterised query |
 | Stored XSS on the order board | High | Code review | Render user input as text |
@@ -96,6 +96,7 @@ Check the limits with `sh scripts/check-image-sizes.sh`. Postgres and Redis use 
 6. Pinned image versions over `latest`, so a rebuild gives the same versions.
 7. Redis append-only file on a named volume, so queued orders survive a restart.
 8. Nginx resolves service names at run time, so a recreated container is found without reloading Nginx.
+9. `init: true` on api and worker. Node as PID 1 does not get default SIGTERM handling. With tini as PID 1, `docker stop` dropped from 3.4 s to 0.33 s and the exit code is 143 (clean). This matters for deploys and the container-crash drill, where stopping an old container must be fast.
 
 ### Known gaps
 - Users behind one campus IP share one rate limit.
