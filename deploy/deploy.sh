@@ -50,6 +50,22 @@ if ! app "$NEW" "$TAG" up -d --wait --wait-timeout 120; then
   exit 1
 fi
 
+precheck() {
+  for i in $(seq 1 10); do
+    if docker exec beacon-nginx wget -q -T 3 -O /dev/null "http://api-$NEW:3000/health" \
+       && docker exec beacon-nginx wget -q -T 3 -O - "http://api-$NEW:3000/version" | grep -q "\"commit\":\"$TAG\""; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+echo "== pre-switch check of $NEW (no visitors yet)"
+if ! precheck; then
+  echo "!! $NEW failed the pre-switch check; $CUR keeps serving, visitors never saw it"
+  app "$NEW" "$TAG" down || true
+  exit 1
+fi
 point_nginx_at "$NEW"
 
 if smoke; then
