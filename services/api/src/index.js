@@ -38,7 +38,7 @@ app.get('/health', async (req, res) => {
 // Values are baked into the image at build time
 app.get('/version', (req, res) => {
   res.json({
-    commit: 'broken',
+    commit: process.env.GIT_SHA,
     buildTime: process.env.BUILD_TIME,
     githubUser: process.env.GITHUB_USER,
   });
