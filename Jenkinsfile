@@ -93,7 +93,12 @@ pipeline {
           sh '''
             echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
             for s in api worker frontend nginx; do
-              docker push "$REGISTRY/orbit-beacon-$s:$IMAGE_TAG" || exit 1
+              n=0
+              until docker push "$REGISTRY/orbit-beacon-$s:$IMAGE_TAG"; do
+                n=$((n+1))
+                if [ $n -ge 3 ]; then echo "push of $s FAILED after 3 attempts"; exit 1; fi
+                echo "push of $s failed, retry $n of 2 in 10s"; sleep 10
+              done
             done
           '''
         }
