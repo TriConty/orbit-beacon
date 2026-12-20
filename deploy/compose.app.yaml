@@ -1,0 +1,54 @@
+x-db-env: &db-env
+  NODE_ENV: production
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-beacon_admin}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  DB_NAME: ${DB_NAME:-beacon}
+  REDIS_URL: redis://redis:6379
+
+services:
+  api:
+    image: ${REGISTRY:-ghcr.io/triconty}/orbit-beacon-api:${TAG:?set TAG}
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *db-env
+      PORT: 3000
+    command: ["sh", "-c", "node src/migrate.js && exec node src/index.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      default:
+        aliases: ["api-${COLOR:?set COLOR}"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  worker:
+    image: ${REGISTRY:-ghcr.io/triconty}/orbit-beacon-worker:${TAG:?set TAG}
+    restart: unless-stopped
+    init: true
+    environment: *db-env
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  frontend:
+    image: ${REGISTRY:-ghcr.io/triconty}/orbit-beacon-frontend:${TAG:?set TAG}
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: ["frontend-${COLOR:?set COLOR}"]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+
+networks:
+  default:
+    name: beacon-net
+    external: true

@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: beacon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-beacon_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:-beacon}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  redis:
+    image: redis:7.4.12
+    container_name: beacon-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  nginx:
+    image: ${REGISTRY:-ghcr.io/triconty}/orbit-beacon-nginx:${NGINX_TAG:?set NGINX_TAG}
+    container_name: beacon-nginx
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+    volumes:
+      - ./state/active-upstream.inc:/etc/nginx/active-upstream.inc:ro
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 64M }
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  default:
+    name: beacon-net
