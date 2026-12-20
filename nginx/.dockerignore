@@ -1,3 +1,4 @@
 *
 !nginx.conf
 !error.html
+!active-upstream.inc
