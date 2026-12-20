@@ -10,6 +10,7 @@ pipeline {
 
   environment {
     REGISTRY = 'ghcr.io/triconty'
+    VM_HOST = '65.52.161.136'
     TRIVY_CACHE_DIR = '/var/jenkins_home/trivy-cache'
   }
 
@@ -98,7 +99,43 @@ pipeline {
         }
       }
     }
-  }
+    stage('Deploy to VM') {
+      options { timeout(time: 10, unit: 'MINUTES') }
+      steps {
+        withCredentials([sshUserPrivateKey(credentialsId: 'vm-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+          sh '''
+            SSH_OPTS="-i $SSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts"
+            scp $SSH_OPTS deploy/compose.infra.yaml deploy/compose.app.yaml deploy/deploy.sh "$SSH_USER@$VM_HOST:/opt/beacon/"
+            ssh $SSH_OPTS "$SSH_USER@$VM_HOST" "cd /opt/beacon && chmod +x deploy.sh && ./deploy.sh $IMAGE_TAG"
+          '''
+        }
+      }
+    }
+    stage('Smoke test') {
+      options { timeout(time: 5, unit: 'MINUTES') }
+      steps {
+        script {
+          def smoke = sh(returnStatus: true, script: '''
+            for i in $(seq 1 15); do
+              if curl -fsS --max-time 5 "http://$VM_HOST/health" >/dev/null && curl -fsS --max-time 5 "http://$VM_HOST/version" | grep -q "\\"commit\\":\\"$IMAGE_TAG\\""; then
+                echo "smoke test passed for $IMAGE_TAG"; exit 0
+              fi
+              sleep 4
+            done
+            echo "smoke test FAILED for $IMAGE_TAG"; exit 1
+          ''')
+          if (smoke != 0) {
+            withCredentials([sshUserPrivateKey(credentialsId: 'vm-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+              sh '''
+                SSH_OPTS="-i $SSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts"
+                ssh $SSH_OPTS "$SSH_USER@$VM_HOST" 'cd /opt/beacon && PREV=$(cat state/prev-good) && [ "$PREV" != none ] && echo "rolling back to $PREV" && ./deploy.sh "$PREV"' || echo "ROLLBACK COULD NOT RUN"
+              '''
+            }
+            error("Smoke test failed for ${env.IMAGE_TAG}; rolled back to the previous version")
+          }
+        }
+      }
+    }  }
 
   post {
     always {
