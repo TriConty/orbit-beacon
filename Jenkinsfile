@@ -120,15 +120,17 @@ pipeline {
       options { timeout(time: 5, unit: 'MINUTES') }
       steps {
         script {
-          def smoke = sh(returnStatus: true, script: '''
+          def drill = sh(returnStatus: true, script: "git log -1 --format=%B | grep -qF '[drill:smoke-fail]'") == 0
+          if (drill) { echo 'DRILL: smoke test expects a wrong commit on purpose; a rollback should follow' }
+          def smoke = withEnv(["EXPECT_COMMIT=${drill ? 'drill-wrong' : env.IMAGE_TAG}"]) { sh(returnStatus: true, script: '''
             for i in $(seq 1 15); do
-              if curl -fsS --max-time 5 "http://$VM_HOST/health" >/dev/null && curl -fsS --max-time 5 "http://$VM_HOST/version" | grep -q "\\"commit\\":\\"$IMAGE_TAG\\""; then
+              if curl -fsS --max-time 5 "http://$VM_HOST/health" >/dev/null && curl -fsS --max-time 5 "http://$VM_HOST/version" | grep -q "\\"commit\\":\\"$EXPECT_COMMIT\\""; then
                 echo "smoke test passed for $IMAGE_TAG"; exit 0
               fi
               sleep 4
             done
             echo "smoke test FAILED for $IMAGE_TAG"; exit 1
-          ''')
+          ''') }
           if (smoke != 0) {
             withCredentials([sshUserPrivateKey(credentialsId: 'vm-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
               sh '''
