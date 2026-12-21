@@ -1,4 +1,4 @@
-﻿# ArachNITT
+# ArachNITT
 
 This is the code for **ArachNITT**, the order tracking system at Orbit Express.
 
@@ -103,3 +103,28 @@ Check the limits with `sh scripts/check-image-sizes.sh`. Postgres and Redis use 
 - HSTS has no effect until HTTPS is added in L3.2.
 - The Nginx image is single-stage because there is nothing to build.
 - The API and worker images still contain npm.
+
+## L2.8 proof: Jenkins-side rollback (drill)
+
+A commit message containing `[drill:smoke-fail]` makes the `Smoke test` stage expect a wrong commit on purpose, after a deploy that `deploy.sh` accepted. The drill commit is `6378af6`, and it ran twice (the second run was an accidental re-run of the same commit).
+
+| Step | Log line |
+| ---- | -------- |
+| Deploy accepted | `== DEPLOYED 6378af6 on green` |
+| Drill check fails | `DRILL: smoke test expects a wrong commit on purpose`, then retries, then `smoke test FAILED for 6378af6` |
+| Rollback | `== deploying b123c5c as blue`, then `== DEPLOYED b123c5c on blue` |
+| Build result | `Finished: FAILURE` (correct) |
+| Live site afterwards | `{"commit":"b123c5c", ...}` |
+
+Visitors sampled every 1.2 s from my laptop:
+
+| Run | saw `b123c5c` | saw `6378af6` (the version being rolled back) | failed (`ERR`) |
+| --- | ------------- | -------------------------------------------- | -------------- |
+| First | 252 | 65 | 2 |
+| Second | 336 | 66 | 18 |
+
+The cause of the `ERR` responses is undetermined. The second run's Jenkins log has a gap of about 90 minutes, so my laptop may have slept or lost its connection, which would also make the sampling loop fail. A cleaner measurement would run the loop on the VM.
+
+This path reacts after the new version is already live for 65 to 80 seconds, so it is weaker than the pre-switch check in `deploy.sh`, which showed 0 broken responses to visitors.
+
+Remaining gap: after a Jenkins-side rollback, `state/prev-good` holds the failed tag until the next deploy rewrites it. Untested.
