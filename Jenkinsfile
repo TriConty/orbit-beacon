@@ -1,6 +1,8 @@
 pipeline {
   agent any
 
+  triggers { githubPush() }
+
   options {
     timestamps()
     timeout(time: 30, unit: 'MINUTES')
